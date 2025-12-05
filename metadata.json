@@ -1,0 +1,5 @@
+{
+  "name": "Pruebatelo - Nano Banana",
+  "description": "A virtual try-on application powered by Gemini. Upload base models and clothing items to generate realistic outfit previews.",
+  "requestFramePermissions": []
+}
