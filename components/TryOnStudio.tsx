@@ -1,27 +1,44 @@
+
 import React, { useState, useRef, useEffect } from 'react';
 import { ClothingItem, BaseModel } from '../types';
 import { generateOutfit } from '../services/geminiService';
 import { Button } from './ui/Button';
-import { Sparkles, ArrowLeft, Download, RefreshCw, Check, AlertCircle } from 'lucide-react';
+import { Sparkles, ArrowLeft, Download, RefreshCw, AlertCircle, Save, RotateCcw, Pencil } from 'lucide-react';
 
 interface TryOnStudioProps {
   clothes: ClothingItem[];
   models: BaseModel[];
   onBack: () => void;
+  onSaveToWardrobe: (imageBase64: string, modelId: string, clothingIds: string[]) => void;
 }
 
-export const TryOnStudio: React.FC<TryOnStudioProps> = ({ clothes, models, onBack }) => {
+export const TryOnStudio: React.FC<TryOnStudioProps> = ({ 
+  clothes, 
+  models, 
+  onBack,
+  onSaveToWardrobe
+}) => {
   const [step, setStep] = useState<'model' | 'clothing' | 'generating' | 'result'>('model');
   const [selectedModel, setSelectedModel] = useState<BaseModel | null>(null);
   const [selectedClothes, setSelectedClothes] = useState<string[]>([]);
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isSaved, setIsSaved] = useState(false);
+  
   const resultRef = useRef<HTMLDivElement>(null);
 
   const toggleClothingSelection = (id: string) => {
-    setSelectedClothes(prev => 
-      prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id]
-    );
+    setSelectedClothes(prev => {
+      if (prev.includes(id)) {
+        return prev.filter(c => c !== id);
+      }
+      if (prev.length >= 5) {
+        setError("Maximum 5 items can be selected at once.");
+        return prev;
+      }
+      setError(null);
+      return [...prev, id];
+    });
   };
 
   const handleGenerate = async () => {
@@ -30,6 +47,7 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({ clothes, models, onBac
     setStep('generating');
     setError(null);
     setGeneratedImage(null);
+    setIsSaved(false);
 
     try {
       const selectedClothingItems = clothes.filter(c => selectedClothes.includes(c.id));
@@ -43,6 +61,13 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({ clothes, models, onBac
     }
   };
 
+  const handleSaveToWardrobe = () => {
+    if (generatedImage && selectedModel) {
+      onSaveToWardrobe(generatedImage, selectedModel.id, selectedClothes);
+      setIsSaved(true);
+    }
+  };
+
   useEffect(() => {
     if (step === 'result' && resultRef.current) {
       resultRef.current.scrollIntoView({ behavior: 'smooth' });
@@ -52,7 +77,7 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({ clothes, models, onBac
   // Loading Screen
   if (step === 'generating') {
     return (
-      <div className="flex flex-col items-center justify-center h-full min-h-[60vh] text-center px-6">
+      <div className="flex flex-col items-center justify-center h-full min-h-[80vh] text-center px-6">
         <div className="relative w-24 h-24 mb-8">
            <div className="absolute inset-0 border-4 border-gray-800 rounded-full"></div>
            <div className="absolute inset-0 border-4 border-teal-500 rounded-full border-t-transparent animate-spin"></div>
@@ -67,38 +92,67 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({ clothes, models, onBac
   // Result Screen
   if (step === 'result' && generatedImage) {
     return (
-      <div className="flex flex-col h-full">
+      <div className="flex flex-col h-full bg-[#020617]">
         <div className="flex items-center p-4 border-b border-gray-800 bg-gray-950/50 backdrop-blur-md sticky top-0 z-10">
           <button onClick={() => setStep('clothing')} className="p-2 -ml-2 text-gray-400 hover:text-white">
             <ArrowLeft className="w-6 h-6" />
           </button>
-          <h2 className="text-lg font-semibold ml-2">Your Outfit</h2>
+          <h2 className="text-lg font-semibold ml-2 text-white">Your Outfit</h2>
         </div>
         
-        <div className="flex-1 overflow-y-auto p-4 flex flex-col items-center" ref={resultRef}>
+        <div className="flex-1 overflow-y-auto p-4 flex flex-col items-center pb-32" ref={resultRef}>
           <div className="w-full max-w-md bg-gray-900 rounded-2xl overflow-hidden shadow-2xl border border-gray-800 mb-6">
             <img src={generatedImage} alt="Generated Outfit" className="w-full h-auto" />
           </div>
 
-          <div className="w-full max-w-md grid grid-cols-2 gap-3">
-             <a 
-                href={generatedImage} 
-                download={`pruebatelo-${Date.now()}.png`}
-                className="flex items-center justify-center gap-2 bg-gray-800 hover:bg-gray-700 text-white py-3 rounded-xl font-medium transition-colors"
+          <div className="w-full max-w-md space-y-3">
+             <Button 
+                onClick={handleSaveToWardrobe}
+                disabled={isSaved}
+                className={`w-full ${isSaved ? 'bg-green-600 hover:bg-green-700' : 'bg-teal-600 hover:bg-teal-500'}`}
               >
-                <Download className="w-5 h-5" /> Save
-              </a>
-              <button 
-                onClick={() => {
-                  setGeneratedImage(null);
-                  setStep('model');
-                  setSelectedClothes([]);
-                  setSelectedModel(null);
-                }}
-                className="flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-500 text-white py-3 rounded-xl font-medium transition-colors"
-              >
-                <RefreshCw className="w-5 h-5" /> New
-              </button>
+                <Save className="w-5 h-5" /> {isSaved ? 'Saved to Wardrobe' : 'Save to Wardrobe'}
+              </Button>
+
+             <div className="grid grid-cols-2 gap-3">
+                 <Button 
+                   onClick={handleGenerate}
+                   variant="secondary"
+                   className="w-full"
+                 >
+                   <RotateCcw className="w-4 h-4" /> Re-generate
+                 </Button>
+
+                 <Button 
+                   onClick={() => setStep('clothing')}
+                   variant="secondary"
+                   className="w-full"
+                 >
+                   <Pencil className="w-4 h-4" /> Edit Selection
+                 </Button>
+             </div>
+
+             <div className="grid grid-cols-2 gap-3 mt-2">
+                <a 
+                  href={generatedImage} 
+                  download={`pruebatelo-${Date.now()}.png`}
+                  className="flex items-center justify-center gap-2 bg-gray-800 hover:bg-gray-700 text-white py-3 rounded-xl font-medium transition-colors border border-gray-700 text-sm"
+                >
+                  <Download className="w-4 h-4" /> Download
+                </a>
+                <button 
+                  onClick={() => {
+                    setGeneratedImage(null);
+                    setStep('model');
+                    setSelectedClothes([]);
+                    setSelectedModel(null);
+                    setIsSaved(false);
+                  }}
+                  className="flex items-center justify-center gap-2 bg-gray-800 hover:bg-gray-700 text-white py-3 rounded-xl font-medium transition-colors border border-gray-700 text-sm"
+                >
+                  <RefreshCw className="w-4 h-4" /> Start Over
+                </button>
+             </div>
           </div>
         </div>
       </div>
@@ -106,12 +160,12 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({ clothes, models, onBac
   }
 
   return (
-    <div className="flex flex-col h-full pb-20">
+    <div className="flex flex-col h-full pb-32">
       <div className="flex items-center p-4 border-b border-gray-800 sticky top-0 bg-[#020617] z-10">
         <button onClick={step === 'model' ? onBack : () => setStep('model')} className="p-2 -ml-2 text-gray-400 hover:text-white">
           <ArrowLeft className="w-6 h-6" />
         </button>
-        <h2 className="text-lg font-semibold ml-2">
+        <h2 className="text-lg font-semibold ml-2 text-white">
           {step === 'model' ? 'Select Base Model' : 'Select Clothing'}
         </h2>
       </div>
@@ -133,7 +187,9 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({ clothes, models, onBac
                     setSelectedModel(model);
                     setStep('clothing');
                   }}
-                  className="relative aspect-[3/4] rounded-xl overflow-hidden group border border-gray-800 hover:border-teal-500 transition-all"
+                  className={`relative aspect-[3/4] rounded-xl overflow-hidden group border transition-all ${
+                    selectedModel?.id === model.id ? 'border-teal-500 ring-2 ring-teal-500/50' : 'border-gray-800 hover:border-teal-500'
+                  }`}
                >
                  <img src={model.imageBase64} alt={model.name} className="w-full h-full object-cover" />
                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -164,12 +220,17 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({ clothes, models, onBac
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className={`font-medium truncate ${isSelected ? 'text-teal-400' : 'text-gray-200'}`}>{item.name}</p>
-                    <p className="text-xs text-gray-500 uppercase">{item.type}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs text-gray-500 uppercase">{item.type}</p>
+                      {item.type === 'Outfit Reference' && (
+                        <span className="text-[10px] bg-indigo-500/20 text-indigo-400 px-1.5 py-0.5 rounded border border-indigo-500/30 font-bold">AI COPY</span>
+                      )}
+                    </div>
                   </div>
                   <div className={`w-6 h-6 rounded-full border flex items-center justify-center transition-colors ${
                      isSelected ? 'bg-teal-500 border-teal-500' : 'border-gray-600'
                   }`}>
-                    {isSelected && <Check className="w-4 h-4 text-white" />}
+                    {isSelected && <React.Fragment />}
                   </div>
                 </button>
                );
