@@ -9,9 +9,11 @@ interface ProfileProps {
   onExport: () => void;
   onImport: (file: File) => void;
   onClearData: () => void;
+  onSyncToDrive: () => void;
+  onRestoreFromDrive: () => void;
 }
 
-export const Profile: React.FC<ProfileProps> = ({ profile, onExport, onImport, onClearData }) => {
+export const Profile: React.FC<ProfileProps> = ({ profile, onExport, onImport, onClearData, onSyncToDrive, onRestoreFromDrive }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -43,6 +45,22 @@ export const Profile: React.FC<ProfileProps> = ({ profile, onExport, onImport, o
         </p>
 
         <div className="space-y-4">
+          
+          <div className="bg-gradient-to-r from-blue-900/40 to-indigo-900/40 rounded-xl p-4 border border-blue-500/20 mb-6">
+             <h4 className="text-white font-medium mb-3 flex items-center gap-2">
+               <ShieldCheck className="w-4 h-4 text-blue-400" /> Cloud Backup (Drive)
+             </h4>
+             <div className="space-y-3">
+               <Button onClick={onSyncToDrive} className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white">
+                 <Upload className="w-4 h-4" /> Sync to Google Drive
+               </Button>
+               <Button onClick={onRestoreFromDrive} variant="secondary" className="w-full flex items-center justify-center gap-2 border-blue-800 hover:bg-blue-900/50">
+                 <Download className="w-4 h-4" /> Restore from Drive
+               </Button>
+             </div>
+          </div>
+
+          <p className="text-gray-500 text-xs font-semibold uppercase tracking-wider mb-2">Local File Backup</p>
           <Button onClick={onExport} variant="secondary" className="w-full flex items-center justify-center gap-2">
             <Download className="w-4 h-4" /> Backup Data (Export JSON)
           </Button>

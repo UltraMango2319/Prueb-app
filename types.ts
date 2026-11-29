@@ -32,6 +32,8 @@ export interface Outfit {
   timestamp: number;
   modelId: string;
   clothingIds: string[];
+  devPrompt?: string;
+  devInputImages?: string[];
 }
 
 // Credits removed. We keep UserProfile simple for now, potentially for settings later.

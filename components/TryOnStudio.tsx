@@ -9,7 +9,13 @@ interface TryOnStudioProps {
   clothes: ClothingItem[];
   models: BaseModel[];
   onBack: () => void;
-  onSaveToWardrobe: (imageBase64: string, modelId: string, clothingIds: string[]) => void;
+  onSaveToWardrobe: (
+    imageBase64: string, 
+    modelId: string, 
+    clothingIds: string[], 
+    devPrompt?: string, 
+    devInputImages?: string[]
+  ) => void;
 }
 
 export const TryOnStudio: React.FC<TryOnStudioProps> = ({ 
@@ -22,6 +28,7 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({
   const [selectedModel, setSelectedModel] = useState<BaseModel | null>(null);
   const [selectedClothes, setSelectedClothes] = useState<string[]>([]);
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
+  const [generationResult, setGenerationResult] = useState<{ prompt: string; inputImages: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSaved, setIsSaved] = useState(false);
   
@@ -47,12 +54,24 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({
     setStep('generating');
     setError(null);
     setGeneratedImage(null);
+    setGenerationResult(null);
     setIsSaved(false);
 
     try {
       const selectedClothingItems = clothes.filter(c => selectedClothes.includes(c.id));
-      const resultBase64 = await generateOutfit(selectedModel, selectedClothingItems);
-      setGeneratedImage(resultBase64);
+      const result = await generateOutfit(selectedModel, selectedClothingItems);
+      setGeneratedImage(result.generatedImage);
+      setGenerationResult({
+        prompt: result.prompt,
+        inputImages: result.inputImages
+      });
+      
+      // Dev log
+      console.log("=== DEV METADATA ===");
+      console.log("Prompt:", result.prompt);
+      console.log("Input Images:", result.inputImages);
+      console.log("====================");
+
       setStep('result');
     } catch (err: any) {
       console.error(err);
@@ -63,7 +82,13 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({
 
   const handleSaveToWardrobe = () => {
     if (generatedImage && selectedModel) {
-      onSaveToWardrobe(generatedImage, selectedModel.id, selectedClothes);
+      onSaveToWardrobe(
+        generatedImage, 
+        selectedModel.id, 
+        selectedClothes, 
+        generationResult?.prompt, 
+        generationResult?.inputImages
+      );
       setIsSaved(true);
     }
   };
@@ -143,6 +168,7 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({
                 <button 
                   onClick={() => {
                     setGeneratedImage(null);
+                    setGenerationResult(null);
                     setStep('model');
                     setSelectedClothes([]);
                     setSelectedModel(null);

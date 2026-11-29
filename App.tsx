@@ -10,6 +10,7 @@ import { UserGuide } from './components/UserGuide';
 import { BaseModel, ClothingItem, ClothingType, Outfit, UserProfile } from './types';
 import { compressImage } from './utils/imageUtils';
 import { storage } from './utils/storage';
+import { initGoogleAuth, signInWithGoogle, syncDataToDrive, downloadDataFromDrive } from './services/googleDriveService';
 import { Plus, Upload, Shirt, User, ChevronLeft, LogIn, Home, Grid, UserCircle, Image as ImageIcon, HelpCircle } from 'lucide-react';
 
 type Screen = 'home' | 'wardrobe' | 'profile';
@@ -81,7 +82,19 @@ const App: React.FC = () => {
 
   // Initial Auth Check
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mock') === 'true') {
+      localStorage.setItem('mock', 'true');
+    } else if (params.get('mock') === 'false') {
+      localStorage.removeItem('mock');
+    }
+
+    initGoogleAuth();
     const checkAuth = async () => {
+      if (localStorage.getItem('mock') === 'true') {
+        setIsAuthenticated(true);
+        return;
+      }
       if (window.aistudio) {
         const hasKey = await window.aistudio.hasSelectedApiKey();
         setIsAuthenticated(hasKey);
@@ -200,17 +213,59 @@ const App: React.FC = () => {
     navigateTo({ adding: null, tab: 'wardrobe' });
   };
 
-  const saveOutfit = async (imageBase64: string, modelId: string, clothingIds: string[]) => {
+  const saveOutfit = async (
+    imageBase64: string, 
+    modelId: string, 
+    clothingIds: string[],
+    devPrompt?: string,
+    devInputImages?: string[]
+  ) => {
     const newOutfit: Outfit = {
       id: Date.now().toString(),
       imageBase64,
       timestamp: Date.now(),
       modelId,
-      clothingIds
+      clothingIds,
+      devPrompt,
+      devInputImages
     };
     
     await storage.saveOutfit(newOutfit);
     setOutfits(prev => [newOutfit, ...prev]);
+  };
+
+  // Google Drive Sync
+  const handleSyncToDrive = async () => {
+    try {
+      const user = await signInWithGoogle();
+      if (!user.authentication.accessToken) throw new Error("No access token.");
+      
+      const data = { clothes, models, outfits };
+      await syncDataToDrive(user.authentication.accessToken, data);
+      alert('Successfully uploaded backup to Google Drive!');
+    } catch (e) {
+      console.error(e);
+      alert('Failed to sync to Google Drive. Ensure you have configured a valid Web Client ID in googleDriveService.ts');
+    }
+  };
+
+  const handleRestoreFromDrive = async () => {
+    try {
+      const user = await signInWithGoogle();
+      if (!user.authentication.accessToken) throw new Error("No access token.");
+      
+      const data = await downloadDataFromDrive(user.authentication.accessToken);
+      if (data && Array.isArray(data.clothes)) {
+        await storage.importData(data);
+        await loadData();
+        alert('Data restored successfully from Google Drive!');
+      } else {
+        alert('No backup found on Google Drive.');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Failed to restore from Google Drive. Ensure you have configured a valid Web Client ID in googleDriveService.ts');
+    }
   };
 
   // Export Data to JSON
@@ -547,6 +602,8 @@ const App: React.FC = () => {
             onExport={handleExportData}
             onImport={handleImportData}
             onClearData={handleClearData}
+            onSyncToDrive={handleSyncToDrive}
+            onRestoreFromDrive={handleRestoreFromDrive}
           />
         )}
       </main>

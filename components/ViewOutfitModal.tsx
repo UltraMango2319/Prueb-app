@@ -17,6 +17,7 @@ export const ViewOutfitModal: React.FC<ViewOutfitModalProps> = ({
   onDelete
 }) => {
   const [colors, setColors] = useState<{ h: number, s: number, l: number } | null>(null);
+  const [showDebug, setShowDebug] = useState(false);
 
   useEffect(() => {
     extractDominantColor(outfit.imageBase64).then(setColors);
@@ -98,6 +99,42 @@ export const ViewOutfitModal: React.FC<ViewOutfitModalProps> = ({
           >
             <Trash2 className="w-5 h-5" /> Delete Outfit
           </Button>
+
+          {outfit.devPrompt && (
+            <div className="mt-4 border-t border-white/10 pt-4 text-left">
+              <button 
+                onClick={() => setShowDebug(!showDebug)}
+                className="w-full flex items-center justify-between text-xs text-teal-400 font-semibold py-2 px-1 hover:underline outline-none"
+              >
+                <span>Developer Metadata</span>
+                <span>{showDebug ? 'Hide Details' : 'Show Details'}</span>
+              </button>
+              
+              {showDebug && (
+                <div className="mt-2 p-3 bg-black/60 border border-white/10 rounded-xl space-y-3 text-xs text-gray-300 max-h-56 overflow-y-auto scrollbar-thin scrollbar-thumb-teal-800">
+                  <div>
+                    <h5 className="text-[10px] font-bold uppercase tracking-wider text-teal-400 mb-1">API Text Prompt</h5>
+                    <pre className="whitespace-pre-wrap font-mono text-[10px] bg-black/40 p-2 rounded border border-white/5 text-gray-300 select-all leading-normal">
+                      {outfit.devPrompt}
+                    </pre>
+                  </div>
+                  <div>
+                    <h5 className="text-[10px] font-bold uppercase tracking-wider text-teal-400 mb-1.5">API Input Images ({outfit.devInputImages?.length || 0})</h5>
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {outfit.devInputImages?.map((imgBase64, idx) => (
+                        <div key={idx} className="relative w-16 h-16 bg-gray-900 border border-white/10 rounded-lg overflow-hidden flex-shrink-0">
+                          <img src={imgBase64} alt={`Input ${idx + 1}`} className="w-full h-full object-cover" />
+                          <div className="absolute top-0 left-0 bg-teal-500 text-black font-bold text-[8px] px-1 rounded-br">
+                            {idx === 0 ? 'Model' : `Cloth ${idx}`}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>
