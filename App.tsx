@@ -99,7 +99,10 @@ const App: React.FC = () => {
         const hasKey = await window.aistudio.hasSelectedApiKey();
         setIsAuthenticated(hasKey);
       } else {
-        if(process.env.NVIDIA_API_KEY) setIsAuthenticated(true);
+        // NVIDIA key is now server-only (Vercel env var flux_3_image_klein),
+        // so the client cannot self-authenticate via env var. Sign in via Google
+        // or use ?mock=true for local testing instead.
+        setIsAuthenticated(false);
       }
     };
     checkAuth();

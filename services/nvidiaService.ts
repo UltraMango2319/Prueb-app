@@ -1,8 +1,7 @@
 import { BaseModel, ClothingItem, ClothingType } from "../types";
 
-const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY;
-const NVIDIA_FLUX_ENDPOINT =
-  "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux-3-image-klein";
+// Proxied through /api/tryon so the NVIDIA key stays server-side (Vercel env var).
+const TRYON_PROXY_ENDPOINT = "/api/tryon";
 
 // Helper to strip the data:image/png;base64, prefix for the API
 const stripBase64Header = (base64String: string): string => {
@@ -121,10 +120,6 @@ export const generateOutfit = async (
     };
   }
 
-  if (!NVIDIA_API_KEY) {
-    throw new Error("NVIDIA API Key is missing. Please set the NVIDIA_API_KEY environment variable.");
-  }
-
   // 1. Calculate dimensions from the base model image
   const { width, height } = await getImageDimensions(baseModel.imageBase64);
 
@@ -151,11 +146,10 @@ ${specificInstructions || "    Apply the provided clothing naturally based on th
   `;
 
   try {
-    // 3. Call the NVIDIA Flux API
-    const response = await fetch(NVIDIA_FLUX_ENDPOINT, {
+    // 3. Call the try-on proxy (server-side forwards to NVIDIA with the key)
+    const response = await fetch(TRYON_PROXY_ENDPOINT, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${NVIDIA_API_KEY}`,
         'Accept': 'application/json',
         'Content-Type': 'application/json',
       },

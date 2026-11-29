@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "android:run": "npm run build && npx cap copy android && npx cap run android",
+    "android:live": "npx cap run android -l --external",
+    "android:sync": "npx cap sync android && npx cap copy android",
+    "android:open": "npx cap open android"
   },
   "dependencies": {
     "@capacitor/android": "^8.2.0",
