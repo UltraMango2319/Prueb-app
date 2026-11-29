@@ -11,12 +11,12 @@ import { BaseModel, ClothingItem, ClothingType, Outfit, UserProfile } from './ty
 import { compressImage } from './utils/imageUtils';
 import { storage } from './utils/storage';
 import { initGoogleAuth, signInWithGoogle, syncDataToDrive, downloadDataFromDrive } from './services/googleDriveService';
-import { Plus, Upload, Shirt, User, ChevronLeft, LogIn, Home, Grid, UserCircle, Image as ImageIcon, HelpCircle } from 'lucide-react';
+import { Plus, Upload, Shirt, User, ChevronLeft, Home, Grid, UserCircle, Image as ImageIcon, HelpCircle } from 'lucide-react';
 
 type Screen = 'home' | 'wardrobe' | 'profile';
 
 const App: React.FC = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(true);
   const [currentTab, setCurrentTab] = useState<Screen>('home');
   const [isStudioOpen, setIsStudioOpen] = useState(false);
   const [addingMode, setAddingMode] = useState<'clothing' | 'model' | null>(null);
@@ -81,6 +81,8 @@ const App: React.FC = () => {
   };
 
   // Initial Auth Check
+  // Login screen is hidden for now — app starts authenticated. To restore,
+  // flip isAuthenticated default back to false and re-enable the check below.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('mock') === 'true') {
@@ -90,22 +92,6 @@ const App: React.FC = () => {
     }
 
     initGoogleAuth();
-    const checkAuth = async () => {
-      if (localStorage.getItem('mock') === 'true') {
-        setIsAuthenticated(true);
-        return;
-      }
-      if (window.aistudio) {
-        const hasKey = await window.aistudio.hasSelectedApiKey();
-        setIsAuthenticated(hasKey);
-      } else {
-        // NVIDIA key is now server-only (Vercel env var flux_3_image_klein),
-        // so the client cannot self-authenticate via env var. Sign in via Google
-        // or use ?mock=true for local testing instead.
-        setIsAuthenticated(false);
-      }
-    };
-    checkAuth();
   }, []);
 
   // Check User Guide Status
@@ -119,15 +105,6 @@ const App: React.FC = () => {
   const handleCloseGuide = () => {
     localStorage.setItem('has_seen_guide', 'true');
     setShowUserGuide(false);
-  };
-
-  // Login handler
-  const handleLogin = async () => {
-    if (window.aistudio) {
-      await window.aistudio.openSelectKey();
-      const hasKey = await window.aistudio.hasSelectedApiKey();
-      setIsAuthenticated(hasKey);
-    }
   };
 
   const loadData = async () => {
@@ -367,22 +344,6 @@ const App: React.FC = () => {
   };
 
   // --- Screens ---
-
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#020617] flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-24 h-24 bg-teal-600 rounded-3xl flex items-center justify-center mb-8 shadow-2xl shadow-teal-900/50">
-          <Shirt className="w-12 h-12 text-white" />
-        </div>
-        <h1 className="text-3xl font-bold text-white mb-2">Pruebatelo</h1>
-        <p className="text-gray-400 mb-12 max-w-xs">Virtual try-on powered by NVIDIA Flux. Connect your account to get started.</p>
-        
-        <Button onClick={handleLogin} className="w-full max-w-sm flex items-center justify-center gap-3 py-4 text-lg">
-           <LogIn className="w-5 h-5" /> Connect Google Account
-        </Button>
-      </div>
-    );
-  }
 
   // --- Full Screen Overlays ---
   
