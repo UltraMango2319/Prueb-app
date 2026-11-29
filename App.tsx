@@ -99,7 +99,7 @@ const App: React.FC = () => {
         const hasKey = await window.aistudio.hasSelectedApiKey();
         setIsAuthenticated(hasKey);
       } else {
-        if(process.env.API_KEY) setIsAuthenticated(true);
+        if(process.env.NVIDIA_API_KEY) setIsAuthenticated(true);
       }
     };
     checkAuth();
@@ -372,7 +372,7 @@ const App: React.FC = () => {
           <Shirt className="w-12 h-12 text-white" />
         </div>
         <h1 className="text-3xl font-bold text-white mb-2">Pruebatelo</h1>
-        <p className="text-gray-400 mb-12 max-w-xs">Virtual try-on powered by Gemini. Connect your account to get started.</p>
+        <p className="text-gray-400 mb-12 max-w-xs">Virtual try-on powered by NVIDIA Flux. Connect your account to get started.</p>
         
         <Button onClick={handleLogin} className="w-full max-w-sm flex items-center justify-center gap-3 py-4 text-lg">
            <LogIn className="w-5 h-5" /> Connect Google Account

@@ -1,7 +1,8 @@
-import { GoogleGenAI } from "@google/genai";
 import { BaseModel, ClothingItem, ClothingType } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY;
+const NVIDIA_FLUX_ENDPOINT =
+  "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux-3-image-klein";
 
 // Helper to strip the data:image/png;base64, prefix for the API
 const stripBase64Header = (base64String: string): string => {
@@ -21,34 +22,6 @@ const getImageDimensions = (base64String: string): Promise<{ width: number, heig
     img.onerror = () => resolve({ width: 1024, height: 1024 }); // Fallback defaults
     img.src = base64String;
   });
-};
-
-// Helper to find the closest supported aspect ratio for Gemini 2.5 Flash Image
-const getClosestAspectRatio = (width: number, height: number): string => {
-  const ratio = width / height;
-
-  // Supported aspect ratios by the model
-  const supportedRatios = [
-    { id: "1:1", value: 1.0 },
-    { id: "3:4", value: 0.75 },
-    { id: "4:3", value: 1.333 },
-    { id: "9:16", value: 0.5625 },
-    { id: "16:9", value: 1.777 }
-  ];
-
-  // Find the closest supported ratio
-  let closest = supportedRatios[0];
-  let minDiff = Math.abs(ratio - closest.value);
-
-  for (let i = 1; i < supportedRatios.length; i++) {
-    const diff = Math.abs(ratio - supportedRatios[i].value);
-    if (diff < minDiff) {
-      minDiff = diff;
-      closest = supportedRatios[i];
-    }
-  }
-
-  return closest.id;
 };
 
 // Helper to generate specific prompting instructions based on clothing type
@@ -85,7 +58,7 @@ export interface GenerateOutfitResult {
   generatedImage: string;
   prompt: string;
   inputImages: string[];
-}
+};
 
 export const generateOutfit = async (
   baseModel: BaseModel,
@@ -120,7 +93,7 @@ export const generateOutfit = async (
         ctx.save();
         ctx.shadowColor = 'rgba(0,0,0,0.5)';
         ctx.shadowBlur = 15;
-        
+
         if (item.type === ClothingType.SHIRT) {
           ctx.drawImage(itemImg, 180, 220, 240, 240);
         } else if (item.type === ClothingType.PANTS) {
@@ -135,7 +108,7 @@ export const generateOutfit = async (
       // Draw "Mock AI Try-On" badge
       ctx.fillStyle = 'rgba(20, 184, 166, 0.9)'; // Teal 500
       ctx.fillRect(20, 20, 160, 40);
-      
+
       ctx.fillStyle = 'white';
       ctx.font = 'bold 14px Inter, sans-serif';
       ctx.fillText('AI Try-On Active', 40, 45);
@@ -148,15 +121,14 @@ export const generateOutfit = async (
     };
   }
 
-  if (!process.env.API_KEY) {
-    throw new Error("API Key is missing. Please set the API_KEY environment variable.");
+  if (!NVIDIA_API_KEY) {
+    throw new Error("NVIDIA API Key is missing. Please set the NVIDIA_API_KEY environment variable.");
   }
 
-  // 1. Calculate Aspect Ratio
+  // 1. Calculate dimensions from the base model image
   const { width, height } = await getImageDimensions(baseModel.imageBase64);
-  const targetAspectRatio = getClosestAspectRatio(width, height);
 
-  // 2. Construct the prompt
+  // 2. Construct the prompt for Flux
   const hasReference = clothingItems.some(item => item.type === ClothingType.OUTFIT_REFERENCE);
 
   const specificInstructions = clothingItems
@@ -174,69 +146,69 @@ ${specificInstructions || "    Apply the provided clothing naturally based on th
     1.  **Identity Preservation:** Maintain the exact face, hair, skin tone, body shape, and original pose of the person in the first image.
     2.  **Clothing Realism:** The new garments must be draped realistically, following the physics of the person's body and pose. Pay close attention to layering, wrinkles, folds, and shadows to match the lighting and context of the first image.
     3.  **No Artifacts:** Ensure the composite image is seamless, with no visible seams or distortions where the new clothing meets the original image.
-    
+
     ${hasReference ? "Note: One of the images is an 'Outfit Reference'. Extract the entire outfit (top, bottom, shoes) from it and apply it to the person in the first image." : ""}
   `;
 
-  // 3. Build the parts array for the multimodal request
-  const parts: any[] = [];
-
-  // Add Text Prompt
-  parts.push({ text: prompt });
-
-  // Add Base Model Image (Image 1)
-  parts.push({
-    inlineData: {
-      mimeType: getMimeType(baseModel.imageBase64),
-      data: stripBase64Header(baseModel.imageBase64)
-    }
-  });
-
-  // Add Clothing Images (Subsequent images)
-  clothingItems.forEach(item => {
-    parts.push({
-      inlineData: {
-        mimeType: getMimeType(item.imageBase64),
-        data: stripBase64Header(item.imageBase64)
-      }
-    });
-  });
-
   try {
-    // 4. Call the API using gemini-2.5-flash-image
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash-image',
-      contents: { parts: parts },
-      config: {
-        imageConfig: {
-          aspectRatio: targetAspectRatio
-        }
-      }
+    // 3. Call the NVIDIA Flux API
+    const response = await fetch(NVIDIA_FLUX_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${NVIDIA_API_KEY}`,
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        prompt,
+        width,
+        height,
+        steps: 16,
+      }),
     });
 
-    // 5. Extract the image from the response
-    let generatedImageBase64 = '';
-
-    // Iterate through parts to find the image (as per guidelines)
-    if (response.candidates && response.candidates[0].content && response.candidates[0].content.parts) {
-      for (const part of response.candidates[0].content.parts) {
-        if (part.inlineData) {
-          generatedImageBase64 = part.inlineData.data;
-          // Construct full data URL
-          const resultImg = `data:image/png;base64,${generatedImageBase64}`;
-          return {
-            generatedImage: resultImg,
-            prompt: prompt,
-            inputImages: [baseModel.imageBase64, ...clothingItems.map(item => item.imageBase64)]
-          };
-        }
-      }
+    if (!response.ok) {
+      const errText = await response.text();
+      console.error("NVIDIA Flux API Error:", errText);
+      throw new Error("NVIDIA Flux API failed: " + errText);
     }
 
-    throw new Error("No image data found in the response.");
+    const responseData = await response.json();
+
+    // 4. Extract the image from the response
+    let generatedImageBase64 = '';
+    let imageUrl = '';
+
+    // Flux typically returns { data: [{ b64_json }] } or { data: [{ url }] }
+    const firstImage = responseData.data?.[0];
+    if (firstImage?.b64_json) {
+      generatedImageBase64 = firstImage.b64_json;
+    } else if (firstImage?.url) {
+      imageUrl = firstImage.url;
+    } else if (responseData.b64_json) {
+      generatedImageBase64 = responseData.b64_json;
+    } else if (responseData.url) {
+      imageUrl = responseData.url;
+    }
+
+    let generatedImage: string;
+    if (generatedImageBase64) {
+      const mime = getMimeType(baseModel.imageBase64);
+      generatedImage = `data:${mime};base64,${generatedImageBase64}`;
+    } else if (imageUrl) {
+      generatedImage = imageUrl;
+    } else {
+      throw new Error("No image data found in the NVIDIA Flux response.");
+    }
+
+    return {
+      generatedImage,
+      prompt: prompt,
+      inputImages: [baseModel.imageBase64, ...clothingItems.map(item => item.imageBase64)]
+    };
 
   } catch (error) {
-    console.error("Gemini API Error:", error);
+    console.error("NVIDIA Flux API Error:", error);
     throw error;
   }
 };
