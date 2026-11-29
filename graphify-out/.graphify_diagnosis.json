@@ -1,0 +1,73 @@
+{
+  "node_count": 178,
+  "unverified_node_count": 0,
+  "raw_edge_count": 297,
+  "non_object_edges": 0,
+  "missing_endpoint_edges": 0,
+  "dangling_endpoint_edges": 0,
+  "external_reference_edges": 0,
+  "self_loop_edges": 0,
+  "valid_candidate_edges": 297,
+  "exact_duplicate_edges": 0,
+  "directed_unique_endpoint_pairs": 295,
+  "directed_same_endpoint_collapsed_edges": 2,
+  "undirected_unique_endpoint_pairs": 295,
+  "undirected_same_endpoint_collapsed_edges": 2,
+  "same_endpoint_group_count": 2,
+  "relation_variant_groups": 0,
+  "source_file_variant_groups": 0,
+  "source_location_variant_groups": 2,
+  "context_variant_groups": 2,
+  "post_build_graph_type": "DiGraph",
+  "post_build_node_count": 178,
+  "post_build_edge_count": 295,
+  "post_build_error": "",
+  "producer_suppression": {
+    "path": "graphify-out\\.graphify_extract.json",
+    "total_sites": 0,
+    "sites": [],
+    "error": ""
+  },
+  "examples": [
+    {
+      "source": "components_edititemmodal_edititemmodalprops",
+      "target": "types_basemodel",
+      "edge_count": 2,
+      "relations": [
+        "references"
+      ],
+      "source_files": [
+        "components/EditItemModal.tsx"
+      ],
+      "source_locations": [
+        "L7",
+        "L9"
+      ],
+      "contexts": [
+        "field",
+        "generic_arg"
+      ]
+    },
+    {
+      "source": "components_edititemmodal_edititemmodalprops",
+      "target": "types_clothingitem",
+      "edge_count": 2,
+      "relations": [
+        "references"
+      ],
+      "source_files": [
+        "components/EditItemModal.tsx"
+      ],
+      "source_locations": [
+        "L7",
+        "L9"
+      ],
+      "contexts": [
+        "field",
+        "generic_arg"
+      ]
+    }
+  ],
+  "input_path": "graphify-out\\graph.json",
+  "effective_directed": true
+}
