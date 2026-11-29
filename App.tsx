@@ -10,6 +10,7 @@ import { UserGuide } from './components/UserGuide';
 import { BaseModel, ClothingItem, ClothingType, Outfit, UserProfile } from './types';
 import { compressImage } from './utils/imageUtils';
 import { storage } from './utils/storage';
+import { initGoogleAuth, signInWithGoogle, syncDataToDrive, downloadDataFromDrive } from './services/googleDriveService';
 import { Plus, Upload, Shirt, User, ChevronLeft, LogIn, Home, Grid, UserCircle, Image as ImageIcon, HelpCircle } from 'lucide-react';
 
 type Screen = 'home' | 'wardrobe' | 'profile';
@@ -81,12 +82,27 @@ const App: React.FC = () => {
 
   // Initial Auth Check
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mock') === 'true') {
+      localStorage.setItem('mock', 'true');
+    } else if (params.get('mock') === 'false') {
+      localStorage.removeItem('mock');
+    }
+
+    initGoogleAuth();
     const checkAuth = async () => {
+      if (localStorage.getItem('mock') === 'true') {
+        setIsAuthenticated(true);
+        return;
+      }
       if (window.aistudio) {
         const hasKey = await window.aistudio.hasSelectedApiKey();
         setIsAuthenticated(hasKey);
       } else {
-        if(process.env.API_KEY) setIsAuthenticated(true);
+        // NVIDIA key is now server-only (Vercel env var flux_3_image_klein),
+        // so the client cannot self-authenticate via env var. Sign in via Google
+        // or use ?mock=true for local testing instead.
+        setIsAuthenticated(false);
       }
     };
     checkAuth();
@@ -200,17 +216,59 @@ const App: React.FC = () => {
     navigateTo({ adding: null, tab: 'wardrobe' });
   };
 
-  const saveOutfit = async (imageBase64: string, modelId: string, clothingIds: string[]) => {
+  const saveOutfit = async (
+    imageBase64: string, 
+    modelId: string, 
+    clothingIds: string[],
+    devPrompt?: string,
+    devInputImages?: string[]
+  ) => {
     const newOutfit: Outfit = {
       id: Date.now().toString(),
       imageBase64,
       timestamp: Date.now(),
       modelId,
-      clothingIds
+      clothingIds,
+      devPrompt,
+      devInputImages
     };
     
     await storage.saveOutfit(newOutfit);
     setOutfits(prev => [newOutfit, ...prev]);
+  };
+
+  // Google Drive Sync
+  const handleSyncToDrive = async () => {
+    try {
+      const user = await signInWithGoogle();
+      if (!user.authentication.accessToken) throw new Error("No access token.");
+      
+      const data = { clothes, models, outfits };
+      await syncDataToDrive(user.authentication.accessToken, data);
+      alert('Successfully uploaded backup to Google Drive!');
+    } catch (e) {
+      console.error(e);
+      alert('Failed to sync to Google Drive. Ensure you have configured a valid Web Client ID in googleDriveService.ts');
+    }
+  };
+
+  const handleRestoreFromDrive = async () => {
+    try {
+      const user = await signInWithGoogle();
+      if (!user.authentication.accessToken) throw new Error("No access token.");
+      
+      const data = await downloadDataFromDrive(user.authentication.accessToken);
+      if (data && Array.isArray(data.clothes)) {
+        await storage.importData(data);
+        await loadData();
+        alert('Data restored successfully from Google Drive!');
+      } else {
+        alert('No backup found on Google Drive.');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Failed to restore from Google Drive. Ensure you have configured a valid Web Client ID in googleDriveService.ts');
+    }
   };
 
   // Export Data to JSON
@@ -317,7 +375,7 @@ const App: React.FC = () => {
           <Shirt className="w-12 h-12 text-white" />
         </div>
         <h1 className="text-3xl font-bold text-white mb-2">Pruebatelo</h1>
-        <p className="text-gray-400 mb-12 max-w-xs">Virtual try-on powered by Gemini. Connect your account to get started.</p>
+        <p className="text-gray-400 mb-12 max-w-xs">Virtual try-on powered by NVIDIA Flux. Connect your account to get started.</p>
         
         <Button onClick={handleLogin} className="w-full max-w-sm flex items-center justify-center gap-3 py-4 text-lg">
            <LogIn className="w-5 h-5" /> Connect Google Account
@@ -547,6 +605,8 @@ const App: React.FC = () => {
             onExport={handleExportData}
             onImport={handleImportData}
             onClearData={handleClearData}
+            onSyncToDrive={handleSyncToDrive}
+            onRestoreFromDrive={handleRestoreFromDrive}
           />
         )}
       </main>

@@ -15,6 +15,6 @@ View your app in AI Studio: https://ai.studio/apps/8ad3b2a0-3a74-427a-82f6-3a785
 
 1. Install dependencies:
    `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+2. Set the `NVIDIA_API_KEY` in [.env.local](.env.local) to your NVIDIA API key (from keys.txt)
 3. Run the app:
    `npm run dev`

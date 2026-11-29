@@ -1,0 +1,266 @@
+{
+  "nodes": [
+    {
+      "id": "readme_run_and_deploy_your_ai_studio_app",
+      "label": "Run and deploy your AI Studio app",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\README.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_node_js",
+      "label": "Node.js",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\README.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_gemini_api_key",
+      "label": "GEMINI_API_KEY",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\README.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_ai_studio",
+      "label": "AI Studio",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\README.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "index_pruebatelo_virtual_try_on",
+      "label": "Pruebatelo | Virtual Try-On",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "index_tailwind_css",
+      "label": "Tailwind CSS",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "index_inter_font",
+      "label": "Inter font",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "index_react",
+      "label": "React",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "index_google_genai",
+      "label": "Google GenAI SDK",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "index_lucide_react",
+      "label": "Lucide React",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "index_index_tsx",
+      "label": "index.tsx",
+      "file_type": "code",
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "readme_run_and_deploy_your_ai_studio_app",
+      "target": "readme_ai_studio",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\README.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "readme_run_and_deploy_your_ai_studio_app",
+      "target": "readme_node_js",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\README.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "readme_run_and_deploy_your_ai_studio_app",
+      "target": "readme_gemini_api_key",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\README.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "readme_ai_studio",
+      "target": "readme_gemini_api_key",
+      "relation": "shares_data_with",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\README.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "readme_run_and_deploy_your_ai_studio_app",
+      "target": "index_pruebatelo_virtual_try_on",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\README.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "readme_gemini_api_key",
+      "target": "index_google_genai",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\README.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "index_pruebatelo_virtual_try_on",
+      "target": "index_react",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "index_pruebatelo_virtual_try_on",
+      "target": "index_google_genai",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "index_pruebatelo_virtual_try_on",
+      "target": "index_tailwind_css",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "index_pruebatelo_virtual_try_on",
+      "target": "index_lucide_react",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "index_index_tsx",
+      "target": "index_react",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "index_index_tsx",
+      "target": "index_google_genai",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html",
+      "source_location": null,
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [
+    {
+      "id": "pruebatelo_app_stack",
+      "label": "Pruebatelo app technology stack",
+      "nodes": [
+        "index_pruebatelo_virtual_try_on",
+        "index_react",
+        "index_tailwind_css",
+        "index_google_genai",
+        "index_lucide_react"
+      ],
+      "relation": "implement",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\claud\\Music\\Pruebatelo app repo\\Prueb-app\\index.html"
+    }
+  ],
+  "input_tokens": 0,
+  "output_tokens": 28319
+}
