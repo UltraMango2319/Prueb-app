@@ -19,6 +19,7 @@ export const Profile: React.FC<ProfileProps> = ({ profile, onExport, onImport, o
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       onImport(e.target.files[0]);
+      e.target.value = '';
     }
   };
 

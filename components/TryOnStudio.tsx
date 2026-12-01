@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ClothingItem, BaseModel } from '../types';
 import { generateOutfit } from '../services/nvidiaService';
 import { Button } from './ui/Button';
-import { Sparkles, ArrowLeft, Download, RefreshCw, AlertCircle, Save, RotateCcw, Pencil } from 'lucide-react';
+import { Sparkles, ArrowLeft, Download, RefreshCw, AlertCircle, Save, RotateCcw, Pencil, Check } from 'lucide-react';
 
 interface TryOnStudioProps {
   clothes: ClothingItem[];
@@ -160,7 +160,7 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({
              <div className="grid grid-cols-2 gap-3 mt-2">
                 <a 
                   href={generatedImage} 
-                  download={`pruebatelo-${Date.now()}.png`}
+                  download={`pruebatelo-${Date.now()}.${generatedImage.startsWith('data:image/jpeg') ? 'jpg' : 'png'}`}
                   className="flex items-center justify-center gap-2 bg-gray-800 hover:bg-gray-700 text-white py-3 rounded-xl font-medium transition-colors border border-gray-700 text-sm"
                 >
                   <Download className="w-4 h-4" /> Download
@@ -205,6 +205,12 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({
         )}
 
         {step === 'model' ? (
+           models.length === 0 ? (
+             <div className="flex flex-col items-center justify-center h-[50vh] text-center text-gray-400 px-6">
+               <p className="text-white font-medium mb-2">No base models available</p>
+               <p className="text-sm text-gray-500">Go back and tap + to add a base model first.</p>
+             </div>
+           ) : (
            <div className="grid grid-cols-2 gap-4">
              {models.map(model => (
                <button
@@ -227,7 +233,14 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({
                </button>
              ))}
            </div>
+           )
         ) : (
+          clothes.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-[50vh] text-center text-gray-400 px-6">
+              <p className="text-white font-medium mb-2">No clothing items available</p>
+              <p className="text-sm text-gray-500">Go back and tap + to add clothing items to your wardrobe.</p>
+            </div>
+          ) : (
           <div className="space-y-2">
              {clothes.map(item => {
                const isSelected = selectedClothes.includes(item.id);
@@ -256,12 +269,13 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({
                   <div className={`w-6 h-6 rounded-full border flex items-center justify-center transition-colors ${
                      isSelected ? 'bg-teal-500 border-teal-500' : 'border-gray-600'
                   }`}>
-                    {isSelected && <React.Fragment />}
+                    {isSelected && <Check className="w-3.5 h-3.5 text-white" />}
                   </div>
                 </button>
                );
              })}
           </div>
+          )
         )}
       </div>
       
