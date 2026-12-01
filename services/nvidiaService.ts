@@ -1,20 +1,18 @@
 import { BaseModel, ClothingItem, ClothingType } from "../types";
 
 // Proxied through /api/tryon so the NVIDIA key stays server-side (Vercel env var).
-const TRYON_PROXY_ENDPOINT = "/api/tryon";
+// Optional VITE_API_BASE_URL allows native Capacitor builds to target a deployed backend.
+const viteEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+const API_BASE_URL = (viteEnv?.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+const TRYON_PROXY_ENDPOINT = `${API_BASE_URL}/api/tryon`;
 
-// Helper to strip the data:image/png;base64, prefix for the API
-const stripBase64Header = (base64String: string): string => {
-  return base64String.split(',')[1] || base64String;
-};
-
-// Helper to get mime type from a data:image/...;base64 string
-const getMimeType = (base64String: string): string => {
-  return base64String.substring(base64String.indexOf(':') + 1, base64String.indexOf(';'));
-};
+const FLUX_MIN_DIM = 512;
+const FLUX_MAX_DIM = 1568;
+const FLUX_DIM_STEP = 16;
+const FLUX_MAX_PROMPT_CHARS = 2000;
 
 // Helper to guess mime type from raw image base64 bytes (no data: prefix)
-// NVIDIA Flux returns JPEG base64 (/9j/...); fall back to JPEG.
+// NVIDIA GenAI returns JPEG base64 (/9j/...); fall back to JPEG.
 const guessGeneratedImageMime = (base64String: string): string => {
   if (base64String.startsWith('iVBOR')) return 'image/png';
   return 'image/jpeg';
@@ -24,40 +22,85 @@ const guessGeneratedImageMime = (base64String: string): string => {
 const getImageDimensions = (base64String: string): Promise<{ width: number, height: number }> => {
   return new Promise((resolve) => {
     const img = new Image();
-    img.onload = () => resolve({ width: img.width, height: img.height });
+    img.onload = () => resolve({ width: img.width || 1024, height: img.height || 1024 });
     img.onerror = () => resolve({ width: 1024, height: 1024 }); // Fallback defaults
     img.src = base64String;
   });
 };
 
-// Helper to generate specific prompting instructions based on clothing type
-const getTypeSpecificInstructions = (type: ClothingType): string => {
-  switch (type) {
-    case ClothingType.SHIRT:
-      return "For the Shirt: Map it accurately to the upper body/torso. Ensure the neckline and shoulders align perfectly with the model's pose. Maintain the fabric's original texture.";
-    case ClothingType.PANTS:
-      return "For the Pants: Map it to the lower body (waist to ankles). Ensure the waistband sits correctly on the hips and the fabric follows the leg position. Replace existing trousers completely.";
-    case ClothingType.DRESS:
-      return "For the Dress: This garment generally covers the body from the torso down to near the ankles. Replace the existing outfit entirely. Pay attention to how the fabric flows and drapes around the hips and legs, matching the model's stance.";
-    case ClothingType.FULL_BODY:
-      return "For the Full Body: This refers to a single-piece garment (like a jumpsuit, overall, or onesie) that covers both the torso and the legs. Replace the existing outfit entirely, allowing the fabric to naturally conform to the body's entire structure.";
-    case ClothingType.COSTUME:
-      return "For the Costume: This is a thematic or full-body outfit. Replace the existing garments entirely, focusing on matching the character or style intended by the costume, without adding unrelated layers. Do not add any additional layers or accessories unless they are part of the costume itself.";
-    case ClothingType.SWEATER:
-      return "For the Sweater: This is a thicker garment. Render it with appropriate volume and texture (knitwear physics) on the torso. It should not look painted on; show the weight of the fabric.";
-    case ClothingType.JACKET:
-      return "For the Jacket: This is an outer layer. Place it over the torso and shoulders. It should look like it is worn OVER other layers, with realistic open/closed draping and shadow depth.";
-    case ClothingType.SHOES:
-      return "For the Shoes: Replace the model's shoes. Ensure accurate perspective match with the floor/ground plane. The feet orientation must match the original pose.";
-    case ClothingType.FOOTWEAR:
-      return "For the Footwear: Replace the model's shoes. Ensure accurate perspective match with the floor/ground plane. The feet orientation must match the original pose.";
-    case ClothingType.ACCESSORY:
-      return "For the Accessory: Identify the type (e.g., hat, bag, scarf) and place it naturally on the corresponding body part. It should interact realistically with hair or clothing.";
-    case ClothingType.OUTFIT_REFERENCE:
-      return "For the Outfit Reference: This image contains a complete outfit. Copy the style, colors, and garments from this reference image exactly onto the base model. Preserve the base model's facial features and body shape perfectly while adopting the clothing from this reference.";
-    default:
-      return `For the ${type}: Place this item naturally on the person where such an item is typically worn, respecting body physics.`;
+/**
+ * Normalizes arbitrary image dimensions to a common genai range:
+ * multiples of 16 between 512 and 1568, preserving aspect ratio as closely as possible.
+ */
+export const normalizeFluxDimensions = (
+  rawWidth: number,
+  rawHeight: number
+): { width: number; height: number } => {
+  if (!Number.isFinite(rawWidth) || !Number.isFinite(rawHeight) || rawWidth <= 0 || rawHeight <= 0) {
+    return { width: 1024, height: 1024 };
   }
+
+  let w = rawWidth;
+  let h = rawHeight;
+
+  const minSide = Math.min(w, h);
+  if (minSide < FLUX_MIN_DIM) {
+    const scale = FLUX_MIN_DIM / minSide;
+    w *= scale;
+    h *= scale;
+  }
+
+  const maxSide = Math.max(w, h);
+  if (maxSide > FLUX_MAX_DIM) {
+    const scale = FLUX_MAX_DIM / maxSide;
+    w *= scale;
+    h *= scale;
+  }
+
+  const snap = (val: number) =>
+    Math.min(FLUX_MAX_DIM, Math.max(FLUX_MIN_DIM, Math.round(val / FLUX_DIM_STEP) * FLUX_DIM_STEP));
+
+  return { width: snap(w), height: snap(h) };
+};
+
+const TYPE_STYLE_HINTS: Record<ClothingType, string> = {
+  [ClothingType.SHIRT]: "well-fitted upper-body shirt with natural collar, shoulder alignment, and fabric texture",
+  [ClothingType.PANTS]: "tailored trousers draped cleanly from waist to ankles",
+  [ClothingType.DRESS]: "full-length or knee-length dress with natural fabric flow and drape",
+  [ClothingType.FULL_BODY]: "single-piece full-body garment with cohesive fit from torso to legs",
+  [ClothingType.COSTUME]: "complete themed outfit with cohesive styling and details",
+  [ClothingType.SWEATER]: "knitwear sweater with realistic volume and woven texture",
+  [ClothingType.JACKET]: "outer-layer jacket worn cleanly over the torso and shoulders with realistic lapel and shadow depth",
+  [ClothingType.SHOES]: "footwear styled naturally on the feet with accurate perspective on the floor",
+  [ClothingType.FOOTWEAR]: "footwear styled naturally on the feet with accurate perspective on the floor",
+  [ClothingType.ACCESSORY]: "fashion accessory worn naturally to complement the outfit",
+  [ClothingType.OUTFIT_REFERENCE]: "complete coordinated outfit ensemble styled cohesively",
+  [ClothingType.OTHER]: "fashion garment styled naturally as part of the outfit",
+};
+
+/**
+ * Builds a concise, filter-safe fashion lookbook prompt within the genai 2000-char limit.
+ */
+export const buildFluxPrompt = (clothingItems: ClothingItem[]): string => {
+  const garmentDescriptions = clothingItems
+    .map((item) => {
+      const hint = TYPE_STYLE_HINTS[item.type] || TYPE_STYLE_HINTS[ClothingType.OTHER];
+      return `${item.name} (${item.type}: ${hint})`;
+    })
+    .join("; ");
+
+  const fullPrompt =
+    `Full-body editorial fashion studio photograph of a model wearing ${garmentDescriptions}. ` +
+    `Clean studio lighting, natural standing pose, realistic fabric texture, folds, layering, and shadows, crisp photorealistic lookbook portrait.`;
+
+  if (fullPrompt.length <= FLUX_MAX_PROMPT_CHARS) {
+    return fullPrompt;
+  }
+
+  // Fallback compact prompt when item names are unusually long
+  const compactItems = clothingItems.map((item) => `${item.name} (${item.type})`).join(", ");
+  const compactPrompt = `Full-body editorial fashion studio photograph of a model wearing ${compactItems}. Clean studio lighting, realistic fabric texture and natural draping, photorealistic lookbook portrait.`;
+  return compactPrompt.slice(0, FLUX_MAX_PROMPT_CHARS);
 };
 
 export interface GenerateOutfitResult {
@@ -127,30 +170,12 @@ export const generateOutfit = async (
     };
   }
 
-  // 1. Calculate dimensions from the base model image
-  const { width, height } = await getImageDimensions(baseModel.imageBase64);
+  // 1. Calculate dimensions from the base model image and normalize to genai bounds
+  const rawDims = await getImageDimensions(baseModel.imageBase64);
+  const { width, height } = normalizeFluxDimensions(rawDims.width, rawDims.height);
 
-  // 2. Construct the prompt for Flux
-  const hasReference = clothingItems.some(item => item.type === ClothingType.OUTFIT_REFERENCE);
-
-  const specificInstructions = clothingItems
-    .filter(item => item.type !== ClothingType.OUTFIT_REFERENCE)
-    .map(item => `    - **${item.name} (${item.type})**: ${getTypeSpecificInstructions(item.type)}`)
-    .join("\n");
-
-  const prompt = `
-    Create a photorealistic virtual try-on image. Use the **first image** as the base for the person's identity, pose, and background. Accurately and realistically place the garments visible in the **subsequent images** onto the person.
-
-    **Specific Garment Instructions:**
-${specificInstructions || "    Apply the provided clothing naturally based on the model's structure."}
-
-    **Key Constraints for High-Fidelity Output:**
-    1.  **Identity Preservation:** Maintain the exact face, hair, skin tone, body shape, and original pose of the person in the first image.
-    2.  **Clothing Realism:** The new garments must be draped realistically, following the physics of the person's body and pose. Pay close attention to layering, wrinkles, folds, and shadows to match the lighting and context of the first image.
-    3.  **No Artifacts:** Ensure the composite image is seamless, with no visible seams or distortions where the new clothing meets the original image.
-
-    ${hasReference ? "Note: One of the images is an 'Outfit Reference'. Extract the entire outfit (top, bottom, shoes) from it and apply it to the person in the first image." : ""}
-  `;
+  // 2. Construct a concise, filter-safe prompt within the genai 2000-char limit
+  const prompt = buildFluxPrompt(clothingItems);
 
   try {
     // 3. Call the try-on proxy (server-side forwards to NVIDIA with the key)
@@ -162,6 +187,7 @@ ${specificInstructions || "    Apply the provided clothing naturally based on th
       },
       body: JSON.stringify({
         prompt,
+        image: baseModel.imageBase64,
         width,
         height,
         steps: 16,
@@ -170,8 +196,8 @@ ${specificInstructions || "    Apply the provided clothing naturally based on th
 
     if (!response.ok) {
       const errText = await response.text();
-      console.error("NVIDIA Flux API Error:", errText);
-      throw new Error("NVIDIA Flux API failed: " + errText);
+      console.error("NVIDIA Qwen API Error:", errText);
+      throw new Error("NVIDIA Qwen API failed: " + errText);
     }
 
     const responseData = await response.json();
@@ -180,8 +206,9 @@ ${specificInstructions || "    Apply the provided clothing naturally based on th
     let generatedImageBase64 = '';
     let imageUrl = '';
 
-    // NVIDIA GenAI (flux-3-image-klein) returns { artifacts: [{ base64 }] }.
+    // NVIDIA GenAI (qwen-image-edit) returns { artifacts: [{ base64, finishReason }] }.
     // Keep the older OpenAI-style shapes ({ data: [{ b64_json }] / { url } }) as fallbacks.
+    const firstArtifact = responseData.artifacts?.[0];
     const firstImage = responseData.data?.[0];
     if (firstImage?.b64_json) {
       generatedImageBase64 = firstImage.b64_json;
@@ -191,8 +218,8 @@ ${specificInstructions || "    Apply the provided clothing naturally based on th
       generatedImageBase64 = responseData.b64_json;
     } else if (responseData.url) {
       imageUrl = responseData.url;
-    } else if (responseData.artifacts?.[0]?.base64) {
-      generatedImageBase64 = responseData.artifacts[0].base64;
+    } else if (firstArtifact?.base64) {
+      generatedImageBase64 = firstArtifact.base64;
     }
 
     let generatedImage: string;
@@ -201,8 +228,12 @@ ${specificInstructions || "    Apply the provided clothing naturally based on th
       generatedImage = `data:${mime};base64,${generatedImageBase64}`;
     } else if (imageUrl) {
       generatedImage = imageUrl;
+    } else if (firstArtifact?.finishReason && firstArtifact.finishReason !== 'SUCCESS') {
+      throw new Error(
+        `NVIDIA Qwen did not generate an image (${firstArtifact.finishReason}). Try adjusting item names.`
+      );
     } else {
-      throw new Error("No image data found in the NVIDIA Flux response.");
+      throw new Error("No image data found in the NVIDIA Qwen response.");
     }
 
     return {
@@ -212,7 +243,7 @@ ${specificInstructions || "    Apply the provided clothing naturally based on th
     };
 
   } catch (error) {
-    console.error("NVIDIA Flux API Error:", error);
+    console.error("NVIDIA Qwen API Error:", error);
     throw error;
   }
 };
