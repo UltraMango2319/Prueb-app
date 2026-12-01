@@ -8,9 +8,16 @@ const stripBase64Header = (base64String: string): string => {
   return base64String.split(',')[1] || base64String;
 };
 
-// Helper to get mime type
+// Helper to get mime type from a data:image/...;base64 string
 const getMimeType = (base64String: string): string => {
   return base64String.substring(base64String.indexOf(':') + 1, base64String.indexOf(';'));
+};
+
+// Helper to guess mime type from raw image base64 bytes (no data: prefix)
+// NVIDIA Flux returns JPEG base64 (/9j/...); fall back to JPEG.
+const guessGeneratedImageMime = (base64String: string): string => {
+  if (base64String.startsWith('iVBOR')) return 'image/png';
+  return 'image/jpeg';
 };
 
 // Helper to calculate image dimensions from Base64
@@ -173,7 +180,8 @@ ${specificInstructions || "    Apply the provided clothing naturally based on th
     let generatedImageBase64 = '';
     let imageUrl = '';
 
-    // Flux typically returns { data: [{ b64_json }] } or { data: [{ url }] }
+    // NVIDIA GenAI (flux-3-image-klein) returns { artifacts: [{ base64 }] }.
+    // Keep the older OpenAI-style shapes ({ data: [{ b64_json }] / { url } }) as fallbacks.
     const firstImage = responseData.data?.[0];
     if (firstImage?.b64_json) {
       generatedImageBase64 = firstImage.b64_json;
@@ -183,11 +191,13 @@ ${specificInstructions || "    Apply the provided clothing naturally based on th
       generatedImageBase64 = responseData.b64_json;
     } else if (responseData.url) {
       imageUrl = responseData.url;
+    } else if (responseData.artifacts?.[0]?.base64) {
+      generatedImageBase64 = responseData.artifacts[0].base64;
     }
 
     let generatedImage: string;
     if (generatedImageBase64) {
-      const mime = getMimeType(baseModel.imageBase64);
+      const mime = guessGeneratedImageMime(generatedImageBase64);
       generatedImage = `data:${mime};base64,${generatedImageBase64}`;
     } else if (imageUrl) {
       generatedImage = imageUrl;
