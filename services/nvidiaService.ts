@@ -114,6 +114,15 @@ export const generateOutfit = async (
   clothingItems: ClothingItem[]
 ): Promise<GenerateOutfitResult> => {
 
+  console.log(
+    "[tryon] generateOutfit | mock=",
+    localStorage.getItem('mock') === 'true',
+    "| endpoint=",
+    TRYON_PROXY_ENDPOINT,
+    "| apiBase=",
+    API_BASE_URL || "(none, relative URL)"
+  );
+
   if (localStorage.getItem('mock') === 'true') {
     const canvas = document.createElement('canvas');
     canvas.width = 600;
@@ -179,6 +188,19 @@ export const generateOutfit = async (
 
   try {
     // 3. Call the try-on proxy (server-side forwards to NVIDIA with the key)
+    console.log(
+      "[tryon] POST",
+      TRYON_PROXY_ENDPOINT,
+      "| width=",
+      width,
+      "height=",
+      height,
+      "steps=16",
+      "promptChars=",
+      prompt.length,
+      "image=",
+      baseModel.imageBase64 ? `${baseModel.imageBase64.length} chars` : "none"
+    );
     const response = await fetch(TRYON_PROXY_ENDPOINT, {
       method: 'POST',
       headers: {
@@ -196,15 +218,25 @@ export const generateOutfit = async (
 
     if (!response.ok) {
       const errText = await response.text();
-      console.error("NVIDIA Qwen API Error:", errText);
-      throw new Error("NVIDIA Qwen API failed: " + errText);
+      console.error(
+        "[tryon] HTTP",
+        response.status,
+        response.statusText,
+        "| URL:",
+        response.url,
+        "| body:",
+        errText.slice(0, 1000)
+      );
+      throw new Error(`NVIDIA Qwen API failed (${response.status}): ${errText}`);
     }
 
     const responseData = await response.json();
+    console.log("[tryon] response keys:", responseData ? Object.keys(responseData) : null);
 
     // 4. Extract the image from the response
     let generatedImageBase64 = '';
     let imageUrl = '';
+    let imageSource = 'none';
 
     // NVIDIA GenAI (qwen-image-edit) returns { artifacts: [{ base64, finishReason }] }.
     // Keep the older OpenAI-style shapes ({ data: [{ b64_json }] / { url } }) as fallbacks.
@@ -212,15 +244,21 @@ export const generateOutfit = async (
     const firstImage = responseData.data?.[0];
     if (firstImage?.b64_json) {
       generatedImageBase64 = firstImage.b64_json;
+      imageSource = 'data[0].b64_json';
     } else if (firstImage?.url) {
       imageUrl = firstImage.url;
+      imageSource = 'data[0].url';
     } else if (responseData.b64_json) {
       generatedImageBase64 = responseData.b64_json;
+      imageSource = 'b64_json';
     } else if (responseData.url) {
       imageUrl = responseData.url;
+      imageSource = 'url';
     } else if (firstArtifact?.base64) {
       generatedImageBase64 = firstArtifact.base64;
+      imageSource = 'artifacts[0].base64';
     }
+    console.log("[tryon] image source:", imageSource, "| imageUrl=", imageUrl ? "yes" : "no");
 
     let generatedImage: string;
     if (generatedImageBase64) {
@@ -233,6 +271,10 @@ export const generateOutfit = async (
         `NVIDIA Qwen did not generate an image (${firstArtifact.finishReason}). Try adjusting item names.`
       );
     } else {
+      console.error(
+        "[tryon] No image data found. Response preview:",
+        JSON.stringify(responseData).slice(0, 1000)
+      );
       throw new Error("No image data found in the NVIDIA Qwen response.");
     }
 

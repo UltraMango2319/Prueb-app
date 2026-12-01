@@ -59,6 +59,12 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({
 
     try {
       const selectedClothingItems = clothes.filter(c => selectedClothes.includes(c.id));
+      console.log(
+        "[tryon] UI generate | model=",
+        selectedModel.id,
+        "clothingCount=",
+        selectedClothingItems.length
+      );
       const result = await generateOutfit(selectedModel, selectedClothingItems);
       setGeneratedImage(result.generatedImage);
       setGenerationResult({
