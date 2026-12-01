@@ -10,13 +10,12 @@ import { UserGuide } from './components/UserGuide';
 import { BaseModel, ClothingItem, ClothingType, Outfit, UserProfile } from './types';
 import { compressImage } from './utils/imageUtils';
 import { storage } from './utils/storage';
-import { initGoogleAuth, signInWithGoogle, syncDataToDrive, downloadDataFromDrive } from './services/googleDriveService';
-import { Plus, Upload, Shirt, User, ChevronLeft, Home, Grid, UserCircle, Image as ImageIcon, HelpCircle } from 'lucide-react';
+import { generateOutfit } from './services/nvidiaService';
+import { Plus, Upload, Shirt, User, ChevronLeft, Home, Grid, UserCircle, Image as ImageIcon, HelpCircle, Zap } from 'lucide-react';
 
 type Screen = 'home' | 'wardrobe' | 'profile';
 
 const App: React.FC = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(true);
   const [currentTab, setCurrentTab] = useState<Screen>('home');
   const [isStudioOpen, setIsStudioOpen] = useState(false);
   const [addingMode, setAddingMode] = useState<'clothing' | 'model' | null>(null);
@@ -79,20 +78,6 @@ const App: React.FC = () => {
     if (updates.adding !== undefined) setAddingMode(updates.adding);
     if (updates.viewing !== undefined) setViewingOutfit(updates.viewing);
   };
-
-  // Initial Auth Check
-  // Login screen is hidden for now — app starts authenticated. To restore,
-  // flip isAuthenticated default back to false and re-enable the check below.
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('mock') === 'true') {
-      localStorage.setItem('mock', 'true');
-    } else if (params.get('mock') === 'false') {
-      localStorage.removeItem('mock');
-    }
-
-    initGoogleAuth();
-  }, []);
 
   // Check User Guide Status
   useEffect(() => {
@@ -214,37 +199,37 @@ const App: React.FC = () => {
     setOutfits(prev => [newOutfit, ...prev]);
   };
 
-  // Google Drive Sync
-  const handleSyncToDrive = async () => {
-    try {
-      const user = await signInWithGoogle();
-      if (!user.authentication.accessToken) throw new Error("No access token.");
-      
-      const data = { clothes, models, outfits };
-      await syncDataToDrive(user.authentication.accessToken, data);
-      alert('Successfully uploaded backup to Google Drive!');
-    } catch (e) {
-      console.error(e);
-      alert('Failed to sync to Google Drive. Ensure you have configured a valid Web Client ID in googleDriveService.ts');
+  // Test API (debug) - generates an outfit using the first model and clothing item
+  const handleTestApi = async () => {
+    if (models.length === 0) {
+      alert("No base model found. Add a base model first, then test the API.");
+      return;
     }
-  };
+    if (clothes.length === 0) {
+      alert("No clothing items found. Add clothing first, then test the API.");
+      return;
+    }
 
-  const handleRestoreFromDrive = async () => {
+    setIsProcessingImage(true);
     try {
-      const user = await signInWithGoogle();
-      if (!user.authentication.accessToken) throw new Error("No access token.");
-      
-      const data = await downloadDataFromDrive(user.authentication.accessToken);
-      if (data && Array.isArray(data.clothes)) {
-        await storage.importData(data);
-        await loadData();
-        alert('Data restored successfully from Google Drive!');
-      } else {
-        alert('No backup found on Google Drive.');
-      }
+      const result = await generateOutfit(models[0], clothes.slice(0, 1));
+      const newOutfit: Outfit = {
+        id: Date.now().toString(),
+        imageBase64: result.generatedImage,
+        timestamp: Date.now(),
+        modelId: models[0].id,
+        clothingIds: [clothes[0].id],
+        devPrompt: result.prompt,
+        devInputImages: result.inputImages
+      };
+      await storage.saveOutfit(newOutfit);
+      setOutfits(prev => [newOutfit, ...prev]);
+      navigateTo({ viewing: newOutfit });
     } catch (e) {
-      console.error(e);
-      alert('Failed to restore from Google Drive. Ensure you have configured a valid Web Client ID in googleDriveService.ts');
+      console.error("Test API Error:", e);
+      alert("Test API failed: " + (e as Error).message);
+    } finally {
+      setIsProcessingImage(false);
     }
   };
 
@@ -527,6 +512,20 @@ const App: React.FC = () => {
                 </div>
               )}
 
+              {/* Debug: Test API button */}
+              <div className="bg-gray-800/50 rounded-2xl p-4 border border-gray-700/50">
+                <h4 className="text-yellow-400 text-sm font-semibold mb-2 flex items-center gap-2">
+                  <Zap className="w-4 h-4" /> Debug: Test API
+                </h4>
+                <p className="text-gray-400 text-xs mb-3">Generates an outfit using your first base model and first clothing item to verify the API works.</p>
+                <Button onClick={handleTestApi} disabled={isProcessingImage || models.length === 0 || clothes.length === 0} className="w-full bg-yellow-900/20 hover:bg-yellow-900/40 border border-yellow-700/50 text-yellow-300">
+                  {isProcessingImage ? "Testing..." : "Run Test Generation"}
+                </Button>
+                {models.length === 0 || clothes.length === 0 ? (
+                  <p className="text-gray-500 text-xs mt-2">Add a base model and clothing item first.</p>
+                ) : null}
+              </div>
+
               {/* Feed of recent outfits */}
               <div>
                 <h3 className="text-white font-semibold mb-4">Recent Creations</h3>
@@ -561,13 +560,11 @@ const App: React.FC = () => {
         )}
 
         {currentTab === 'profile' && (
-          <Profile 
-            profile={userProfile} 
+          <Profile
+            profile={userProfile}
             onExport={handleExportData}
             onImport={handleImportData}
             onClearData={handleClearData}
-            onSyncToDrive={handleSyncToDrive}
-            onRestoreFromDrive={handleRestoreFromDrive}
           />
         )}
       </main>
