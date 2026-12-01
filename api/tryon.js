@@ -50,7 +50,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Invalid request body." });
   }
 
-  const { prompt, width, height, steps = 16 } = body;
+  const { prompt, image, width, height, steps = 16 } = body;
 
   if (!prompt) {
     return res.status(400).json({ error: "Prompt is required." });
@@ -66,6 +66,10 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         prompt,
+        // Qwen-Image-Edit is an image-to-image edit model: forward the input
+        // image so the production proxy matches the vite dev proxy, which
+        // passes the client body through unchanged.
+        ...(image ? { image } : {}),
         width,
         height,
         steps,
