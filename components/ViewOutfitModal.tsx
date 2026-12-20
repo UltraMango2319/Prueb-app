@@ -82,7 +82,7 @@ export const ViewOutfitModal: React.FC<ViewOutfitModalProps> = ({
         <div className="max-w-md mx-auto space-y-3">
           <a 
             href={outfit.imageBase64} 
-            download={`pruebatelo-outfit-${outfit.id}.png`}
+            download={`pruebatelo-outfit-${outfit.id}.${outfit.imageBase64.startsWith('data:image/jpeg') ? 'jpg' : 'png'}`}
             className="flex items-center justify-center gap-2 text-white w-full py-4 rounded-xl font-bold shadow-lg transition-all active:scale-95"
             style={{ 
               backgroundColor: themeStyles.buttonBg,
