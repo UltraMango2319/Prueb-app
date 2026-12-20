@@ -10,7 +10,7 @@ import { UserGuide } from './components/UserGuide';
 import { BaseModel, ClothingItem, ClothingType, Outfit, UserProfile } from './types';
 import { compressImage } from './utils/imageUtils';
 import { storage } from './utils/storage';
-import { generateOutfit } from './services/nvidiaService';
+import { generateOutfit } from './services/geminiService';
 import { Plus, Upload, Shirt, User, ChevronLeft, Home, Grid, UserCircle, Image as ImageIcon, HelpCircle, Zap } from 'lucide-react';
 
 type Screen = 'home' | 'wardrobe' | 'profile';

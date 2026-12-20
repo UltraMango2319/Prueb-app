@@ -1,7 +1,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { ClothingItem, BaseModel } from '../types';
-import { generateOutfit } from '../services/nvidiaService';
+import { generateOutfit } from '../services/geminiService';
 import { Button } from './ui/Button';
 import { Sparkles, ArrowLeft, Download, RefreshCw, AlertCircle, Save, RotateCcw, Pencil, Check } from 'lucide-react';
 
@@ -115,7 +115,7 @@ export const TryOnStudio: React.FC<TryOnStudioProps> = ({
            <Sparkles className="absolute inset-0 m-auto text-teal-400 w-8 h-8 animate-pulse" />
         </div>
         <h2 className="text-xl font-bold text-white mb-2">Creating your Look</h2>
-        <p className="text-gray-400">NVIDIA Flux is stitching the fabric...</p>
+        <p className="text-gray-400">Gemini is generating your look...</p>
       </div>
     );
   }
